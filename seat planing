@@ -1,0 +1,186 @@
+<?php
+//ROOM 10 HAS ROWS 8 AND COLS 6 HAS COL 5 COL 6 HAS ONLY 8 ROWS and col 4 and col 5 has 7 rows and col1 and col2 has 6 row
+
+/*$rooms = [
+    //... existing rooms ...
+    ['id'=>9, 'rows'=>8, 'cols'=>6, 'missing'=>[
+        [6,4],[7,4],[6,5],[7,5],
+        [7,2],[7,3]
+    ]],
+    ['id'=>10, 'rows'=>8, 'cols'=>6, 'missing'=>[
+        [6,0],[7,0],  // col 1 missing last two rows
+        [6,1],[7,1],  // col 2 missing last two rows
+        [7,3],        // col 4 missing last row
+        [7,4]         // col 5 missing last row
+    ]],
+];*/
+/*$rooms[] = [
+    'id' => 10,
+    'rows' => 8,
+    'cols' => 6,
+    'missing' => [
+        [6,0], [7,0],  // col 1 missing rows 7 & 8
+        [6,1], [7,1],  // col 2 missing rows 7 & 8
+        [7,3],         // col 4 missing row 8
+        [7,4],         // col 5 missing row 8
+    ]
+];
+*/
+$rooms = [
+    ['id'=>1, 'rows'=>8, 'cols'=>6, 'missing'=>[]],
+    ['id'=>2, 'rows'=>8, 'cols'=>6, 'missing'=>[]],
+    ['id'=>3, 'rows'=>7, 'cols'=>6, 'missing'=>[]],
+    ['id'=>4, 'rows'=>7, 'cols'=>6, 'missing'=>[]],
+    ['id'=>5, 'rows'=>8, 'cols'=>6, 'missing'=>[[7,4],[7,5]]],
+    ['id'=>6, 'rows'=>8, 'cols'=>6, 'missing'=>[[7,4],[7,5]]],
+    ['id'=>7, 'rows'=>9, 'cols'=>4, 'missing'=>[[7,2],[8,2],[7,3],[8,3]]],
+    ['id'=>8, 'rows'=>8, 'cols'=>6, 'missing'=>[[6,4],[7,4],[6,5],[7,5],[7,3],[7,4]]],
+    ['id'=>9, 'rows'=>8, 'cols'=>6, 'missing'=>[
+        [6,4],[7,4],[6,5],[7,5],
+        [7,2],[7,3]
+    ]],
+];
+
+$students = [
+    ['code'=>'5201','start'=>32001,'count'=>61],
+    ['code'=>'5202','start'=>32001,'count'=>180],
+    ['code'=>'5203','start'=>32001,'count'=>21],
+    ['code'=>'5204','start'=>32001,'count'=>150],
+    ['code'=>'5205','start'=>32001,'count'=>86],
+];
+
+// Flatten all students sequentially
+$allStudents = [];
+foreach($students as $group){
+    for($i=0; $i<$group['count']; $i++){
+        $allStudents[] = ['code'=>$group['code'], 'roll'=>$group['start']+$i];
+    }
+}
+
+// Assign seats column-wise
+$seatAssignments = [];
+$studentIndex = 0;
+
+foreach($rooms as $room){
+    $rows = $room['rows'];
+    $cols = $room['cols'];
+    $seats = array_fill(0, $rows, array_fill(0, $cols, null));
+
+    foreach($room['missing'] as $m){
+        $seats[$m[0]][$m[1]] = 'X';
+    }
+
+    // Column-wise filling
+    for($c=0; $c<$cols; $c++){
+        for($r=0; $r<$rows; $r++){
+            if($seats[$r][$c] === null && isset($allStudents[$studentIndex])){
+                $seats[$r][$c] = $allStudents[$studentIndex];
+                $studentIndex++;
+            }
+        }
+    }
+    $seatAssignments[$room['id']] = $seats;
+}
+
+// Find first seat (row, col) for each code per room
+$firstSeatPerCode = [];
+
+foreach ($seatAssignments as $roomId => $seats) {
+    $firstSeatPerCode[$roomId] = [];
+
+    $rows = count($seats);
+    $cols = count($seats[0]);
+
+    // Because filling is column-wise, scan columns first to find earliest seat per code
+    for ($c = 0; $c < $cols; $c++) {
+        for ($r = 0; $r < $rows; $r++) {
+            $seat = $seats[$r][$c];
+            if (is_array($seat)) {
+                $code = $seat['code'];
+                if (!isset($firstSeatPerCode[$roomId][$code])) {
+                    $firstSeatPerCode[$roomId][$code] = ['row' => $r, 'col' => $c];
+                }
+            }
+        }
+    }
+}
+
+?>
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Room-wise Seating Arrangement (A4 Print)</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 20mm;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 10px;
+        }
+        table { 
+            border-collapse: collapse; 
+            margin-bottom: 10px; 
+            width: 100%;
+        }
+        td, th { 
+            border: 1px solid #333; 
+            padding: 3px 5px; 
+            text-align: center; 
+        }
+        .empty { background-color: #f0f0f0; }
+        .missing { background-color: #ccc; }
+        h2 { margin-top: 0; font-size: 14px; }
+        /* Page break before each room except first */
+        .room { page-break-before: always; }
+        .room:first-child { page-break-before: auto; }
+    </style>
+</head>
+<body>
+
+<?php
+foreach($seatAssignments as $roomId => $seats){
+    echo "<div class='room'>";
+    echo "<h2>Room $roomId</h2>";
+    echo "<table>";
+    echo "<tr>";
+    foreach(range(1, count($seats[0])) as $c){
+        echo "<th>Code</th><th>Roll</th>";
+    }
+    echo "</tr>";
+
+    $rows = count($seats);
+    $cols = count($seats[0]);
+
+    for($r=0; $r<$rows; $r++){
+        echo "<tr>";
+        for($c=0; $c<$cols; $c++){
+            $seat = $seats[$r][$c];
+            if($seat === 'X'){
+                echo "<td class='missing' colspan='2'>--</td>";
+            } elseif($seat === null){
+                echo "<td class='empty' colspan='2'></td>";
+            } else {
+                $code = $seat['code'];
+
+                // Show code only at the first seat of that code in this room
+                if (isset($firstSeatPerCode[$roomId][$code]) &&
+                    $firstSeatPerCode[$roomId][$code]['row'] === $r &&
+                    $firstSeatPerCode[$roomId][$code]['col'] === $c) {
+                    echo "<td>$code</td><td>{$seat['roll']}</td>";
+                } else {
+                    echo "<td></td><td>{$seat['roll']}</td>";
+                }
+            }
+        }
+        echo "</tr>";
+    }
+    echo "</table>";
+    echo "</div>";
+}
+?>
+
+</body>
+</html>
